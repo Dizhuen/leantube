@@ -1,1 +1,143 @@
+name: webos-release
 
+on:
+  push:
+    branches: [main]
+    paths:
+      - "leantube-v0.14.0-androidtv-ru.zip"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: apply patch from zip
+        run: |
+          if [[ -f leantube-v0.14.0-androidtv-ru.zip ]]; then
+            unzip -o leantube-v0.14.0-androidtv-ru.zip leantube-androidtv-ru-v0.14.0.patch
+            git apply --exclude='.github/workflows/*' leantube-androidtv-ru-v0.14.0.patch
+            rm -f leantube-v0.14.0-androidtv-ru.zip leantube-androidtv-ru-v0.14.0.patch
+            git config user.name "Dizhuen"
+            git config user.email "Dizhuen@users.noreply.github.com"
+            git add -A
+            git commit -m "feat: Android TV UI rewrite and Russian localization (v0.14.0)"
+            git push origin HEAD:main
+            git tag -f v0.14.0
+            git push origin -f refs/tags/v0.14.0
+          fi
+
+  webos:
+    needs: apply
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 90
+    env:
+      LLVM_CONFIG: llvm-config-21
+      CXX: clang++-21
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - name: install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang-21 llvm-21-dev ccache meson libexpat1-dev trash-cli just jq
+          bun install --frozen-lockfile
+      - name: cache toolchain
+        id: toolchain
+        uses: actions/cache@v6
+        with:
+          path: .cache/toolchain
+          key: ubuntu-26.04-arm-llvm21-${{ hashFiles('scripts/toolchain.sources', 'scripts/setup-*.sh', 'scripts/env.sh', 'scripts/platform/**', 'patches/*.patch') }}
+      - name: build toolchain
+        if: steps.toolchain.outputs.cache-hit != 'true'
+        run: just setup
+      - name: build webOS IPK package
+        run: just build-package
+      - uses: actions/upload-artifact@v7
+        with:
+          name: webos-package
+          path: |
+            build/release/
+            build/webos/release/app/appinfo.json
+          if-no-files-found: error
+
+  linux-check:
+    needs: apply
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - name: install system packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends just libsdl3-dev libsdl3-image-dev libsdl3-ttf-dev libcurl4-openssl-dev libmpv-dev desktop-file-utils shellcheck trash-cli
+          bun install --frozen-lockfile
+      - uses: laytan/setup-odin@v2
+        with:
+          token: ${{ github.token }}
+          release: dev-2026-12
+      - name: check and test
+        run: just check test-unit test-http test-ui test-native check-packaging
+      - name: render 1080p UI screenshots
+        run: just screenshots
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ui-screenshots
+          path: build/ui-test/
+          if-no-files-found: ignore
+
+  release:
+    needs: [webos, linux-check]
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/download-artifact@v8
+        with:
+          name: webos-package
+          path: build
+      - name: publish webOS IPK release
+        run: |
+          version=$(jq -r .version app/appinfo.json)
+          tag="v${version}"
+          directory="build/release/${version}"
+          printf '%s\n' \
+            "## LeanTube TV — Android TV Edition (Русская версия)" \
+            "" \
+            "- Полная переработка интерфейса под официальный YouTube для Android TV (Cobalt / Leanback)." \
+            "- Полный перевод интерфейса, меню, настроек, просмотров и дат на русский язык." \
+            "- Скомпилированный пакет .ipk для LG webOS 3.5+ и манифест repo.json." \
+            > release_notes.md
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$tag" "$directory"/*.ipk --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$tag" \
+              "$directory"/*.ipk \
+              --repo "$GITHUB_REPOSITORY" \
+              --draft --title "LeanTube TV $tag (LG webOS)" \
+              --notes-file release_notes.md
+          fi
+          gh release view "$tag" --json assets --repo "$GITHUB_REPOSITORY" | bun scripts/release.ts
+          gh release upload "$tag" "$directory/repo.json" --clobber --repo "$GITHUB_REPOSITORY"
+          gh release edit "$tag" --draft=false --latest --repo "$GITHUB_REPOSITORY"
