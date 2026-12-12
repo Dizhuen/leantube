@@ -3,8 +3,6 @@ name: webos-release
 on:
   push:
     branches: [main]
-    paths:
-      - "leantube-v0.14.0-androidtv-ru.zip"
   workflow_dispatch:
 
 permissions:
@@ -99,7 +97,7 @@ jobs:
           if-no-files-found: ignore
 
   release:
-    needs: [webos, linux-check]
+    needs: [webos]
     runs-on: ubuntu-26.04
     permissions:
       contents: write
