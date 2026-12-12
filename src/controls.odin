@@ -194,7 +194,7 @@ player_channel_button :: proc() {
 		player_channel_avatar,
 		PLAYER_AVATAR_SIZE,
 		6,
-		COLOR_GLASS_HOVER[3],
+		COLOR_BADGE[3],
 	)
 }
 
