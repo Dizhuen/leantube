@@ -69,7 +69,7 @@ check_channel_ui :: proc(renderer: ^sdl.Renderer, surface: ^sdl.Surface) {
 		),
 	)
 	assert(
-		red == u8(COLOR_ACCENT[0]) && green == u8(COLOR_ACCENT[1]) && blue == u8(COLOR_ACCENT[2]),
+		red == u8(COLOR_TEXT[0]) && green == u8(COLOR_TEXT[1]) && blue == u8(COLOR_TEXT[2]),
 		"remote focus must be visible on the active channel control",
 	)
 	key(sdl.K_DOWN)
