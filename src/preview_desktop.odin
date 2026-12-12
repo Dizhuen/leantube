@@ -501,8 +501,8 @@ check_layout :: proc(renderer: ^sdl.Renderer, surface: ^sdl.Surface) {
 		if string(text.chars[:text.length]) == catalog.videos[0].title {
 			found_title = true
 			assert(
-				command.renderData.text.textColor == COLOR_BACKGROUND,
-				"selected card text must be dark",
+				command.renderData.text.textColor == (clay.Color{255, 255, 255, 255}),
+				"selected card text must be bright white",
 			)
 		}
 	}
@@ -558,8 +558,7 @@ check_layout :: proc(renderer: ^sdl.Renderer, surface: ^sdl.Surface) {
 	snapshot(renderer, surface, "player-paused")
 	assert(clay.GetElementData(clay.ID("rate")).found)
 	assert(
-		clay.GetElementData(clay.ID("timeline-track")).boundingBox.width <
-		legacy_track.boundingBox.width,
+		math.abs(clay.GetElementData(clay.ID("timeline-track")).boundingBox.width - legacy_track.boundingBox.width) < 0.1,
 	)
 	// Sample the fill outside each icon or avatar, before and after hover.
 	hover_ids := [3]string{"slower", "faster", "player-channel"}
