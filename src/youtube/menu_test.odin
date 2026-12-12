@@ -27,13 +27,13 @@ card_menu_keeps_only_supported_actions_and_request_fields :: proc(t: ^testing.T)
 	testing.expect_value(t, actions[0].target, "WL")
 	testing.expect_value(t, actions[2].kind, .Browse)
 	testing.expect_value(t, actions[2].target, "UC-example")
-	testing.expect_value(t, actions[3].label, "Hide")
+	testing.expect_value(t, actions[3].label, "Не интересует")
 	quick, quick_ok := watch_later_action("DN953UW8iJ8")
 	if !testing.expect(t, quick_ok) {return}
 	append(&actions, quick)
 	unknown, _ := watch_later_action("DN953UW8iJ8", .Unknown)
 	defer model.card_action_destroy(&unknown)
-	testing.expect_value(t, unknown.label, "Watch later")
+	testing.expect_value(t, unknown.label, "Смотреть позже")
 	testing.expect_value(t, unknown.payload, "")
 	removed, remove_ok := watch_later_action("DN953UW8iJ8", .Present)
 	defer model.card_action_destroy(&removed)
@@ -123,7 +123,7 @@ home_menu_loads_a_panel_and_reads_its_list_actions :: proc(t: ^testing.T) {
 	loaded := parse_card_actions(panel)
 	defer model.card_actions_destroy(&loaded)
 	if !testing.expect_value(t, len(loaded), 2) {return}
-	testing.expect_value(t, loaded[0].label, "Save to Watch later")
+	testing.expect_value(t, loaded[0].label, "Смотреть позже")
 	testing.expect_value(t, loaded[0].kind, .Edit_Playlist)
 	testing.expect_value(t, loaded[1].target, "UC-example")
 }
@@ -143,8 +143,8 @@ playlist_picker_uses_membership_to_choose_add_or_remove :: proc(t: ^testing.T) {
 	defer model.card_actions_destroy(&actions)
 	if !testing.expect_value(t, len(actions), 2) {return}
 	testing.expect(t, actions[0].remove && !actions[1].remove)
-	testing.expect_value(t, actions[0].label, "Remove from Watch later")
-	testing.expect_value(t, actions[1].label, "Add to Favorites")
+	testing.expect_value(t, actions[0].label, "Удалить из «Смотреть позже»")
+	testing.expect_value(t, actions[1].label, "Добавить в Favorites")
 	for expected, i in ([2]struct {
 			playlist, command, key, id: string,
 		}{{"WL", "ACTION_REMOVE_VIDEO", "setVideoId", "set-fixture"}, {"PL-fixture", "ACTION_ADD_VIDEO", "addedVideoId", "DN953UW8iJ8"}}) {

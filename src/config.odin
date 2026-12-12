@@ -20,7 +20,7 @@ QUALITY_PREFS := [Quality_Preference]struct {
 	key, label: string,
 	max_height: int,
 } {
-	.Best  = {"best", "Best", 0},
+	.Best  = {"best", "Максимум", 0},
 	.P2160 = {"2160p", "2160p", 2160},
 	.P1440 = {"1440p", "1440p", 1440},
 	.P1080 = {"1080p", "1080p", 1080},

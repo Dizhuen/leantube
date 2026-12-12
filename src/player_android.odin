@@ -242,7 +242,7 @@ load_video :: proc(
 ) {
 	env := sdl_jni_env()
 	if env == nil || android_activity == nil || mid_player_load == nil {
-		show_notice("Video playback unavailable")
+		show_notice("Воспроизведение видео недоступно")
 		return_to_grid = true
 		dirty = true
 		return
@@ -266,7 +266,7 @@ load_video :: proc(
 	j_video := env->NewStringUTF(video_cstr)
 	if j_video == nil {
 		env->ExceptionClear()
-		show_notice("Video playback failed")
+		show_notice("Ошибка воспроизведения видео")
 		return_to_grid = true
 		dirty = true
 		return
@@ -280,7 +280,7 @@ load_video :: proc(
 		j_audio = env->NewStringUTF(audio_cstr)
 		if j_audio == nil {
 			env->ExceptionClear()
-			show_notice("Video playback failed")
+			show_notice("Ошибка воспроизведения видео")
 			return_to_grid = true
 			dirty = true
 			return
@@ -299,7 +299,7 @@ load_video :: proc(
 	env->CallVoidMethodA(android_activity, mid_player_load, &args[0])
 	if env->ExceptionCheck() != 0 {
 		env->ExceptionClear()
-		show_notice("Video playback failed")
+		show_notice("Ошибка воспроизведения видео")
 		return_to_grid = true
 		dirty = true
 		return
@@ -460,7 +460,7 @@ poll_player :: proc() {
 
 	if (flags & ANDROID_FLAG_ERROR) != 0 {
 		if !recover_android_playback() {
-			show_notice("Video playback failed")
+			show_notice("Ошибка воспроизведения видео")
 			return_to_grid = true
 			dirty = true
 		}

@@ -52,12 +52,12 @@ start_login :: proc(add := false) {
 	login_waiting = true
 	login_next_poll = 0
 	delete(login_message)
-	login_message = strings.clone("Getting your sign-in code…")
+	login_message = strings.clone("Получение кода входа…")
 	dirty = true
 	if !submit_network({kind = .Login_Start}) {
 		login_waiting = false
 		delete(login_message)
-		login_message = strings.clone("Could not get a sign-in code. Try again.")
+		login_message = strings.clone("Не удалось получить код входа. Попробуйте ещё раз.")
 	}
 }
 
@@ -79,7 +79,7 @@ open_login_screen :: proc(code, url: string, interval: int) {
 	login_interval_ms = u64(max(interval, 1)) * 1000
 	login_next_poll = sdl.GetTicks() + login_interval_ms
 	delete(login_message)
-	login_message = strings.clone("Waiting for approval…")
+	login_message = strings.clone("Ожидание подтверждения…")
 	if login_qr != nil {sdl.DestroyTexture(login_qr); login_qr = nil}
 	dirty = true
 }
@@ -235,12 +235,12 @@ login_layout :: proc() {
 			},
 			) {
 				label(
-					login_add_account ? "Add your account" : "Sign in to YouTube",
+					login_add_account ? "Добавить аккаунт" : "Войти в YouTube",
 					.Title,
 					wrap = .Words,
 				)
 				label(
-					"Your subscriptions and saved videos, ready to watch.",
+					"Ваши подписки, история и сохранённые видео на большом экране.",
 					.Small,
 					COLOR_MUTED,
 					.Words,
@@ -255,8 +255,8 @@ login_layout :: proc() {
 					},
 				},
 				) {
-					label("Scan the QR code with your phone.", .Body, wrap = .Words)
-					label("Or open the link and enter this code:", .Small, COLOR_MUTED, .Words)
+					label("Отсканируйте QR-код камерой телефона.", .Body, wrap = .Words)
+					label("Или откройте ссылку и введите этот код:", .Small, COLOR_MUTED, .Words)
 					label("google.com/device", .Body)
 					if clay.UI(clay.ID("login-code"))(
 					{
@@ -280,15 +280,15 @@ login_layout :: proc() {
 				) {
 					login_action(
 						"login-search",
-						signed_in ? "Cancel" : "Search without signing in",
+						signed_in ? "Отмена" : "Поиск без входа",
 						!login_retry_selected,
 					)
 					if login_failed() {
-						login_action("login-retry", "Try again", login_retry_selected)
+						login_action("login-retry", "Повторить", login_retry_selected)
 					}
 				}
 				label(
-					signed_in ? "Press Back to cancel" : "Press Back to search without an account",
+					signed_in ? "Нажмите «Назад» для отмены" : "Нажмите «Назад» для поиска без аккаунта",
 					.Caption,
 					COLOR_MUTED,
 				)
@@ -414,9 +414,9 @@ account_button :: proc(compact: bool = false, size: f32 = 56) {
 				) {label(account_initial(), .Body)}
 			}
 		} else if compact {
-			icon(.Account, 32 * (size / 56))
+			icon(.Account, 28 * (size / 56))
 		} else {
-			label("Sign in", .Small)
+			label("Войти", .Small)
 		}
 	}
 }
@@ -434,7 +434,7 @@ account_menu_layout :: proc() {
 		},
 		userData = &POPUP_SHADOW,
 		backgroundColor = COLOR_SURFACE,
-		cornerRadius = clay.CornerRadiusAll(scaled(24)),
+		cornerRadius = clay.CornerRadiusAll(scaled(20)),
 		floating = {
 			attachTo = .Root,
 			attachment = {element = .CenterCenter, parent = .CenterCenter},
@@ -451,11 +451,12 @@ account_menu_layout :: proc() {
 			},
 		},
 		) {
-			label("Accounts", .Heading)
-			label("Choose a YouTube account", .Small, COLOR_MUTED)
+			label("Аккаунты", .Heading)
+			label("Выберите аккаунт YouTube", .Small, COLOR_MUTED)
 		}
 		for token, i in auth_accounts {
 			selected := i == auth_active
+			focused := account_menu_selected == i
 			avatar := account_avatars[i]
 			if clay.UI(clay.ID("account-row", u32(i)))(
 			{
@@ -465,8 +466,8 @@ account_menu_layout :: proc() {
 					childAlignment = {y = .Center},
 					padding = clay.PaddingAll(spacing(12)),
 				},
-				backgroundColor = account_menu_selected == i ? COLOR_HOVER : COLOR_SURFACE,
-				cornerRadius = clay.CornerRadiusAll(scaled(10)),
+				backgroundColor = focused ? COLOR_TEXT : COLOR_SURFACE,
+				cornerRadius = clay.CornerRadiusAll(scaled(12)),
 			},
 			) {
 				if clay.UI()(
@@ -498,15 +499,15 @@ account_menu_layout :: proc() {
 					},
 					clip = {horizontal = true, vertical = true},
 				},
-				) {label(token.name == "" ? "YouTube" : token.name, .Body)}
+				) {label(token.name == "" ? "YouTube" : token.name, .Body, focused ? COLOR_BACKGROUND : COLOR_TEXT)}
 				if selected {
 					if clay.UI()(
 					{
 						layout = {padding = padding(12, 12, 6, 6)},
-						backgroundColor = COLOR_BACKGROUND,
+						backgroundColor = focused ? COLOR_SURFACE : COLOR_BACKGROUND,
 						cornerRadius = clay.CornerRadiusAll(scaled(8)),
 					},
-					) {label("Active", .Caption, COLOR_MUTED)}
+					) {label("Активный", .Caption, COLOR_TEXT)}
 				}
 			}
 		}
@@ -519,6 +520,7 @@ account_menu_layout :: proc() {
 		},
 		) {}
 		if len(auth_accounts) < MAX_ACCOUNTS {
+			add_focused := account_menu_selected == len(auth_accounts)
 			if clay.UI(clay.ID("add-account"))(
 			{
 				layout = {
@@ -526,11 +528,12 @@ account_menu_layout :: proc() {
 					childAlignment = {y = .Center},
 					padding = padding(16, 16, 8, 8),
 				},
-				backgroundColor = account_menu_selected == len(auth_accounts) ? COLOR_HOVER : COLOR_SURFACE,
-				cornerRadius = clay.CornerRadiusAll(scaled(10)),
+				backgroundColor = add_focused ? COLOR_TEXT : COLOR_SURFACE,
+				cornerRadius = clay.CornerRadiusAll(scaled(12)),
 			},
-			) {label("Add account", .Small)}
+			) {label("Добавить аккаунт", .Small, add_focused ? COLOR_BACKGROUND : COLOR_TEXT)}
 		}
+		signout_focused := account_menu_selected == len(auth_accounts) + int(len(auth_accounts) < MAX_ACCOUNTS)
 		if clay.UI(clay.ID("sign-out"))(
 		{
 			layout = {
@@ -538,10 +541,10 @@ account_menu_layout :: proc() {
 				childAlignment = {y = .Center},
 				padding = padding(16, 16, 8, 8),
 			},
-			backgroundColor = account_menu_selected == len(auth_accounts) + int(len(auth_accounts) < MAX_ACCOUNTS) ? COLOR_HOVER : COLOR_SURFACE,
-			cornerRadius = clay.CornerRadiusAll(scaled(10)),
+			backgroundColor = signout_focused ? COLOR_TEXT : COLOR_SURFACE,
+			cornerRadius = clay.CornerRadiusAll(scaled(12)),
 		},
-		) {label("Sign out", .Small, COLOR_MUTED)}
+		) {label("Выйти", .Small, signout_focused ? COLOR_BACKGROUND : COLOR_MUTED)}
 	}
 }
 

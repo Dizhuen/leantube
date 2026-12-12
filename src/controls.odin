@@ -3,6 +3,7 @@ package main
 import clay "../vendor/clay"
 import "./model"
 import sb "./sponsorblock"
+import "core:strings"
 import sdl "vendor:sdl3"
 
 Control_Button :: struct {
@@ -14,13 +15,14 @@ SLOWER_BUTTON :: Control_Button{"slower", .Slower, sdl.K_DOWN}
 FASTER_BUTTON :: Control_Button{"faster", .Faster, sdl.K_UP}
 control_buttons := [?]Control_Button{SLOWER_BUTTON, FASTER_BUTTON}
 
-// The rate stepper is one light pill. It is muted like the other labels,
-// and a button turns white under the pointer.
-STEPPER_FILL :: clay.Color{255, 255, 255, 24}
-STEPPER_HOVER :: clay.Color{255, 255, 255, 40}
+// Glassy translucent pill controls matching the 2025/2026 YouTube Android TV player.
+STEPPER_FILL :: COLOR_GLASS
+STEPPER_HOVER :: COLOR_GLASS_HOVER
 STEPPER_BUTTON :: 44
 STEPPER_INSET :: 6
-stepper_muted := COLOR_MUTED
+PLAY_BUTTON_SIZE :: 68
+stepper_muted := COLOR_TEXT
+play_icon_dark := COLOR_BACKGROUND
 
 control_button :: proc(button: Control_Button) {
 	hovered := clay.PointerOver(clay.ID(button.id))
@@ -36,7 +38,7 @@ control_button :: proc(button: Control_Button) {
 		backgroundColor = hovered ? STEPPER_HOVER : {},
 		cornerRadius = clay.CornerRadiusAll(scaled(STEPPER_BUTTON / 2)),
 	},
-	) {icon(button.icon, 28, hovered ? nil : &stepper_muted)}
+	) {icon(button.icon, 26, hovered ? nil : &stepper_muted)}
 }
 
 controls_pointer :: proc(
@@ -157,6 +159,7 @@ controls_pointer :: proc(
 		return
 	}
 	if activate {
+		if clay.PointerOver(clay.ID("play-pause")) {key(sdl.K_SPACE); return}
 		if clay.PointerOver(clay.ID("player-channel")) {open_player_channel(); return}
 		if clay.PointerOver(clay.ID("quality")) {
 			open_quality_menu()
@@ -176,11 +179,11 @@ controls_pointer :: proc(
 	}
 }
 
-// Reserve the slot before the stream reports the channel, so the title
-// keeps its height and line breaks when the avatar appears.
+// Reserve the slot before the stream reports the channel, so the bar
+// keeps its alignment when the avatar appears.
 player_channel_button :: proc() {
 	if player_channel_id == "" {
-		size := scaled(PLAYER_AVATAR_SIZE + 2 * 8)
+		size := scaled(PLAYER_AVATAR_SIZE + 2 * 6)
 		if clay.UI()(
 		{layout = {sizing = {width = clay.SizingFixed(size), height = clay.SizingFixed(size)}}},
 		) {}
@@ -190,12 +193,12 @@ player_channel_button :: proc() {
 		clay.ID("player-channel"),
 		player_channel_avatar,
 		PLAYER_AVATAR_SIZE,
-		8,
-		COLOR_BADGE[3],
+		6,
+		COLOR_GLASS_HOVER[3],
 	)
 }
 
-TIMELINE_ALPHA :: 204 // 80% opacity; keep the knob solid.
+TIMELINE_ALPHA :: 230
 TIMELINE_HEIGHT :: 44
 TIMELINE_TRACK :: 6
 TIMELINE_TRACK_HOVER :: 12
@@ -203,7 +206,8 @@ TIMELINE_KNOB :: 18
 TIMELINE_KNOB_HOVER :: 28
 
 player_control_hovered :: proc() -> bool {
-	if clay.PointerOver(clay.ID("player-channel")) ||
+	if clay.PointerOver(clay.ID("play-pause")) ||
+	   clay.PointerOver(clay.ID("player-channel")) ||
 	   clay.PointerOver(clay.ID("quality")) ||
 	   (duration_ms > 0 && timeline_hovered()) {return true}
 	for button in control_buttons {
@@ -218,8 +222,7 @@ timeline_hovered :: proc() -> bool {return(
 		seek_preview.active \
 	)}
 
-// The track width depends on the labels beside it, so spans are fractions of
-// the track. A floating row fills the track, and a spacer moves each span.
+// The track spans full width; floating rows position each span by fraction.
 timeline_span :: proc(
 	id: clay.ElementId,
 	start_ms, end_ms: f64,
@@ -254,10 +257,9 @@ timeline_span :: proc(
 	}
 }
 
-// The track is wide and the knob marks the position; a click seeks to it.
+// Full-width YouTube Red progress bar with translucent track and scrubber knob.
 timeline_bar :: proc() {
-	track_color := COLOR_TRACK
-	track_color[3] = TIMELINE_ALPHA
+	track_color := clay.Color{255, 255, 255, 72}
 	hovered := timeline_hovered()
 	height := scaled(hovered ? TIMELINE_TRACK_HOVER : TIMELINE_TRACK)
 	knob := scaled(hovered ? TIMELINE_KNOB_HOVER : TIMELINE_KNOB)
@@ -300,8 +302,6 @@ timeline_bar :: proc() {
 				position := clamp(shown_position(), 0, duration_ms)
 				// Progress stays above markers, including when paused inside a segment.
 				timeline_span(clay.ID("timeline-progress"), 0, position, height, COLOR_ACCENT, 3)
-				// The spacer ends at the position. Shift the row left by half a
-				// knob, so the knob centre marks the position.
 				if clay.UI()(
 				{
 					layout = {
@@ -345,10 +345,15 @@ timeline_bar :: proc() {
 // Lift the ink to the centre of the track and the icons.
 digits_label :: proc(text: string, color: clay.Color = COLOR_TEXT) {
 	if clay.UI()(
-	{layout = {padding = {bottom = u16(max(0, 2 * digit_ink_shift[.Body]))}}},
-	) {label(text, .Body, color)}
+	{layout = {padding = {bottom = u16(max(0, 2 * digit_ink_shift[.Small]))}}},
+	) {label(text, .Small, color)}
 }
 
+// Official Android TV YouTube player overlay layout:
+// - Top-left: video title + channel/views/date subtitle.
+// - Bottom: timestamps row -> full-width red progress bar -> glassy controls row
+//   with channel avatar on left, large circular white Play/Pause in center, and
+//   speed + quality pills on right.
 player_layout :: proc(elapsed, total, speed, quality: string) {
 	if clay.UI(clay.ID("root"))(
 	{
@@ -363,87 +368,176 @@ player_layout :: proc(elapsed, total, speed, quality: string) {
 		{
 			layout = {
 				sizing = {width = clay.SizingGrow({}), height = clay.SizingFit({})},
-				padding = padding(48, 48, 32, 32),
-				childGap = spacing(24),
-				childAlignment = {y = .Center},
+				layoutDirection = .TopToBottom,
+				padding = padding(56, 56, 36, 24),
+				childGap = spacing(8),
 			},
 		},
 		) {
-			if clay.UI()(
-			{layout = {sizing = {width = clay.SizingGrow({})}}, clip = {horizontal = true}},
-			) {
-				if selected >= 0 && selected < len(catalog.videos) {
-					label(catalog.videos[selected].title, .Player_Title, wrap = .Words)
+			if selected >= 0 && selected < len(catalog.videos) {
+				video := catalog.videos[selected]
+				if clay.UI()(
+				{layout = {sizing = {width = clay.SizingGrow({})}}, clip = {horizontal = true}},
+				) {
+					label(video.title, .Player_Title, COLOR_TEXT, wrap = .Words)
+				}
+				if video.channel != "" || video.meta != "" {
+					subtitle := video.channel
+					if video.channel != "" && video.meta != "" {
+						subtitle = strings.concatenate(
+							{video.channel, " · ", video.meta},
+							context.temp_allocator,
+						)
+					} else if video.meta != "" {
+						subtitle = video.meta
+					}
+					label(subtitle, .Small, clay.Color{214, 214, 214, 255})
 				}
 			}
-			player_channel_button()
 		}
 		if clay.UI()({layout = {sizing = {height = clay.SizingGrow({})}}}) {}
-		// One row: time, timeline, duration, optional speed, and quality.
 		if clay.UI(clay.ID("controls"))(
 		{
 			layout = {
 				sizing = {width = clay.SizingGrow({})},
-				padding = padding(48, 48, 24, 32),
-				childGap = spacing(24),
-				childAlignment = {y = .Center},
+				layoutDirection = .TopToBottom,
+				padding = padding(56, 56, 16, 36),
+				childGap = spacing(8),
 			},
 		},
 		) {
-			digits_label(elapsed)
-			timeline_bar()
-			digits_label(total, COLOR_MUTED)
-			// The buttons step the rate that sits between them.
-			if speed != "" {
-				if clay.UI(clay.ID("rate"))(
-				{
-					layout = {
-						padding = clay.PaddingAll(spacing(STEPPER_INSET)),
-						childGap = spacing(4),
-						childAlignment = {y = .Center},
-					},
-					backgroundColor = STEPPER_FILL,
-					cornerRadius = clay.CornerRadiusAll(
-						scaled(STEPPER_BUTTON / 2 + STEPPER_INSET),
-					),
-				},
-				) {
-					control_button(SLOWER_BUTTON)
-					if clay.UI()(
-					{
-						layout = {
-							sizing = {width = clay.SizingFixed(scaled(104))},
-							childAlignment = {x = .Center, y = .Center},
-						},
-					},
-					) {digits_label(speed, COLOR_MUTED)}
-					control_button(FASTER_BUTTON)
-				}
-			}
-			// Reserve the quality slot before the media service reports it.
-			quality_hovered := clay.PointerOver(clay.ID("quality"))
-			selectable := len(player_qualities) > 1
-			quality_bg :=
-				quality_menu || (selectable && quality_hovered) ? STEPPER_HOVER : selectable ? STEPPER_FILL : clay.Color{}
-			if clay.UI(clay.ID("quality"))(
+			// Row 1: timestamps above the progress bar.
+			if clay.UI()(
 			{
 				layout = {
-					sizing = {
-						width = clay.SizingFit({min = scaled(76)}),
-						height = clay.SizingFixed(scaled(STEPPER_BUTTON + 2 * STEPPER_INSET)),
-					},
-					padding = padding(14, 14, 0, 0),
-					childAlignment = {x = .Center, y = .Center},
+					sizing = {width = clay.SizingGrow({})},
+					childAlignment = {y = .Center},
 				},
-				backgroundColor = quality_bg,
-				cornerRadius = clay.CornerRadiusAll(scaled(STEPPER_BUTTON / 2 + STEPPER_INSET)),
 			},
 			) {
-				if quality != "" {
-					digits_label(
-						quality,
-						quality_menu || (selectable && quality_hovered) ? COLOR_TEXT : COLOR_MUTED,
-					)
+				digits_label(elapsed, COLOR_TEXT)
+				if clay.UI()({layout = {sizing = {width = clay.SizingGrow({})}}}) {}
+				digits_label(total, clay.Color{214, 214, 214, 255})
+			}
+			// Row 2: full-width YouTube Red progress bar.
+			timeline_bar()
+			// Row 3: Android TV glassy action controls row.
+			if clay.UI()(
+			{
+				layout = {
+					sizing = {width = clay.SizingGrow({})},
+					padding = padding(0, 0, 8, 0),
+					childGap = spacing(16),
+					childAlignment = {y = .Center},
+				},
+			},
+			) {
+				// Left: channel avatar & channel pill.
+				if clay.UI()(
+				{
+					layout = {
+						sizing = {width = clay.SizingGrow({})},
+						childGap = spacing(12),
+						childAlignment = {x = .Left, y = .Center},
+					},
+				},
+				) {
+					player_channel_button()
+					if selected >= 0 && selected < len(catalog.videos) && catalog.videos[selected].channel != "" {
+						if clay.UI()(
+						{
+							layout = {
+								sizing = {height = clay.SizingFixed(scaled(STEPPER_BUTTON + 2 * STEPPER_INSET))},
+								padding = padding(18, 18, 0, 0),
+								childAlignment = {y = .Center},
+							},
+							backgroundColor = COLOR_GLASS,
+							cornerRadius = clay.CornerRadiusAll(scaled(STEPPER_BUTTON / 2 + STEPPER_INSET)),
+						},
+						) {
+							label(catalog.videos[selected].channel, .Small, COLOR_TEXT)
+						}
+					}
+				}
+				// Center: iconic circular white Play / Pause button.
+				play_hovered := clay.PointerOver(clay.ID("play-pause"))
+				if clay.UI(clay.ID("play-pause"))(
+				{
+					layout = {
+						sizing = {
+							width = clay.SizingFixed(scaled(PLAY_BUTTON_SIZE)),
+							height = clay.SizingFixed(scaled(PLAY_BUTTON_SIZE)),
+						},
+						childAlignment = {x = .Center, y = .Center},
+					},
+					backgroundColor = play_hovered ? clay.Color{255, 255, 255, 255} : COLOR_TEXT,
+					cornerRadius = clay.CornerRadiusAll(scaled(PLAY_BUTTON_SIZE / 2)),
+				},
+				) {
+					icon(paused ? .Play : .Pause, 32, &play_icon_dark)
+				}
+				// Right: glassy speed stepper and quality selector pill.
+				if clay.UI()(
+				{
+					layout = {
+						sizing = {width = clay.SizingGrow({})},
+						childGap = spacing(14),
+						childAlignment = {x = .Right, y = .Center},
+					},
+				},
+				) {
+					if speed != "" {
+						if clay.UI(clay.ID("rate"))(
+						{
+							layout = {
+								padding = clay.PaddingAll(spacing(STEPPER_INSET)),
+								childGap = spacing(4),
+								childAlignment = {y = .Center},
+							},
+							backgroundColor = STEPPER_FILL,
+							cornerRadius = clay.CornerRadiusAll(
+								scaled(STEPPER_BUTTON / 2 + STEPPER_INSET),
+							),
+						},
+						) {
+							control_button(SLOWER_BUTTON)
+							if clay.UI()(
+							{
+								layout = {
+									sizing = {width = clay.SizingFixed(scaled(88))},
+									childAlignment = {x = .Center, y = .Center},
+								},
+							},
+							) {digits_label(speed, COLOR_TEXT)}
+							control_button(FASTER_BUTTON)
+						}
+					}
+					quality_hovered := clay.PointerOver(clay.ID("quality"))
+					selectable := len(player_qualities) > 1
+					quality_active := quality_menu || (selectable && quality_hovered)
+					quality_bg :=
+						quality_active ? COLOR_TEXT : selectable ? STEPPER_FILL : clay.Color{}
+					if clay.UI(clay.ID("quality"))(
+					{
+						layout = {
+							sizing = {
+								width = clay.SizingFit({min = scaled(76)}),
+								height = clay.SizingFixed(scaled(STEPPER_BUTTON + 2 * STEPPER_INSET)),
+							},
+							padding = padding(18, 18, 0, 0),
+							childAlignment = {x = .Center, y = .Center},
+						},
+						backgroundColor = quality_bg,
+						cornerRadius = clay.CornerRadiusAll(scaled(STEPPER_BUTTON / 2 + STEPPER_INSET)),
+					},
+					) {
+						if quality != "" {
+							digits_label(
+								quality,
+								quality_active ? COLOR_BACKGROUND : COLOR_TEXT,
+							)
+						}
+					}
 				}
 			}
 		}

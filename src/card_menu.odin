@@ -22,6 +22,7 @@ card_menu_revision: int
 card_menu_error: string
 card_action_cover := -1
 card_action_done_until: u64
+card_menu_dark := COLOR_BACKGROUND
 
 can_press_card :: proc() -> bool {
 	return(
@@ -140,7 +141,7 @@ prepare_watch_later :: proc() {
 		},
 	) {
 		card_menu_waiting = false
-		card_menu_error = "Could not load actions"
+		card_menu_error = "Не удалось загрузить действия"
 	}
 }
 
@@ -166,7 +167,7 @@ open_card_menu :: proc() {
 	if len(card_menu_actions) == 1 && card_menu_actions[0].kind == .Menu {
 		activate_card_action()
 	} else {prepare_watch_later()}
-	if len(card_menu_actions) == 0 {close_card_menu(); show_notice("No actions available")}
+	if len(card_menu_actions) == 0 {close_card_menu(); show_notice("Нет доступных действий")}
 }
 
 // Use the existing action request and pending state without opening a popup.
@@ -221,7 +222,7 @@ activate_card_action :: proc() {
 			},
 		) {
 			card_menu_waiting = false
-			card_menu_error = "Could not send action"
+			card_menu_error = "Не удалось выполнить действие"
 		}
 	}
 	dirty = true
@@ -285,7 +286,7 @@ card_menu_layout :: proc() {
 		},
 		userData = &POPUP_SHADOW,
 		backgroundColor = COLOR_SURFACE,
-		cornerRadius = clay.CornerRadiusAll(scaled(24)),
+		cornerRadius = clay.CornerRadiusAll(scaled(20)),
 		floating = {
 			attachTo = .Root,
 			attachment = {element = .CenterCenter, parent = .CenterCenter},
@@ -308,27 +309,28 @@ card_menu_layout :: proc() {
 		},
 		) {
 			for action, i in card_menu_actions {
+				focused := i == card_menu_selected
 				if clay.UI(clay.ID("card-action", u32(i)))(
 				{
 					layout = {
 						sizing = {
 							width = clay.SizingGrow({}),
-							height = clay.SizingFixed(scaled(72)),
+							height = clay.SizingFixed(scaled(68)),
 						},
-						padding = padding(16, 16, 8, 8),
+						padding = padding(18, 18, 8, 8),
 						childGap = spacing(16),
 						childAlignment = {y = .Center},
 					},
-					backgroundColor = i == card_menu_selected ? COLOR_TRACK : COLOR_SURFACE,
+					backgroundColor = focused ? COLOR_TEXT : COLOR_SURFACE,
 					cornerRadius = clay.CornerRadiusAll(scaled(12)),
 				},
 				) {
 					glyph := card_action_icon(action)
-					if i == card_menu_selected {
+					if focused {
 						if card_menu_waiting {glyph = .Spinner} else if card_action_done_until != 0 {glyph = .Check}
 					}
-					icon(glyph, 32)
-					label(action.label, .Small)
+					icon(glyph, 30, focused ? &card_menu_dark : nil)
+					label(action.label, .Small, focused ? COLOR_BACKGROUND : COLOR_TEXT)
 				}
 			}
 		}
@@ -339,9 +341,9 @@ apply_card_result :: proc(result: ^Network_Result) {
 	if (!card_menu && !card_menu_waiting) || result.index != card_menu_revision {return}
 	card_menu_waiting = false
 	if result.error != .None {
-		if card_menu {card_menu_error = "Action failed"} else {
+		if card_menu {card_menu_error = "Ошибка выполнения"} else {
 			close_card_menu()
-			show_notice("Could not update Watch later")
+			show_notice("Не удалось обновить «Смотреть позже»")
 		}
 	} else if result.kind == .Card_Membership {
 		if video := card_action_video(); video != nil {
@@ -356,10 +358,10 @@ apply_card_result :: proc(result: ^Network_Result) {
 					}
 				} else {
 					close_card_menu()
-					show_notice("Could not update Watch later")
+					show_notice("Не удалось обновить «Смотреть позже»")
 				}
 			} else if video.watch_later == .Unknown {
-				card_menu_error = "Could not load Watch later"
+				card_menu_error = "Не удалось загрузить «Смотреть позже»"
 			}
 		} else if !card_menu {
 			close_card_menu()

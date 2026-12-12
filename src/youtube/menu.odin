@@ -76,9 +76,20 @@ card_action :: proc(label: string, endpoint: json.Value) -> (action: model.Card_
 		// The action owns the marshalled bytes until its payload is deleted.
 		action.payload = string(bytes)
 	}
-	action.label = strings.clone(
-		action.kind == .Feedback && label == "Not interested" ? "Hide" : label,
-	)
+	ru_label := label
+	switch label {
+	case "Not interested":
+		ru_label = "Не интересует"
+	case "Save to Watch later":
+		ru_label = "Смотреть позже"
+	case "Remove from Watch later":
+		ru_label = "Удалить из «Смотреть позже»"
+	case "Save to playlist":
+		ru_label = "Сохранить в плейлист"
+	case "Go to channel":
+		ru_label = "Перейти на канал"
+	}
+	action.label = strings.clone(ru_label)
 	return action, true
 }
 
@@ -92,8 +103,8 @@ watch_later_action :: proc(
 ) {
 	if !video_id_valid(video_id) {return}
 	remove := state == .Present
-	label := remove ? "Remove from Watch later" : "Save to Watch later"
-	if state == .Unknown {label = "Watch later"}
+	label := remove ? "Удалить из «Смотреть позже»" : "Смотреть позже"
+	if state == .Unknown {label = "Смотреть позже"}
 	action = {
 		kind   = .Edit_Playlist,
 		label  = strings.clone(label),
@@ -230,7 +241,8 @@ playlist_actions :: proc(value: json.Value, actions: ^[dynamic]model.Card_Action
 				option,
 				remove ? "removeFromPlaylistServiceEndpoint" : "addToPlaylistServiceEndpoint",
 			)
-			choice := strings.concatenate({remove ? "Remove from " : "Add to ", label})
+			display_title := label == "Watch later" ? "«Смотреть позже»" : label
+			choice := strings.concatenate({remove ? "Удалить из " : "Добавить в ", display_title})
 			defer delete(choice)
 			if action, ok := card_action(choice, endpoint); ok {append(actions, action)}
 			return

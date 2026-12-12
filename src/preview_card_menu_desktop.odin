@@ -194,7 +194,7 @@ check_card_menu_ui :: proc(renderer: ^sdl.Renderer, surface: ^sdl.Surface) {
 	chan.send(network_results, result)
 	poll_network(renderer)
 	assert(catalog.videos[selected].watch_later == .Present)
-	assert(card_menu_actions[0].remove && card_menu_actions[0].label == "Remove from Watch later")
+	assert(card_menu_actions[0].remove && card_menu_actions[0].label == "Удалить из «Смотреть позже»")
 	snapshot(renderer, surface, "card-menu-remove-watch-later")
 	close_card_menu()
 	open_card_menu()

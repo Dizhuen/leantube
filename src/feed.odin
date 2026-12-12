@@ -69,7 +69,7 @@ request_feed :: proc(request: Network_Request) {
 	dirty = true
 	if !submit_network(request) {
 		search_loading = false
-		show_notice("Network unavailable")
+		show_notice("Нет подключения к сети")
 	}
 }
 
@@ -150,7 +150,7 @@ apply_catalog :: proc(result: ^Network_Result) {
 	search_loading = false
 	if result.error != .None {
 		default_subs_fallback = false
-		show_notice("Could not load this page")
+		show_notice("Не удалось загрузить страницу")
 		return
 	}
 	if !result.append && browse_id == "FEsubscriptions" && default_subs_fallback {

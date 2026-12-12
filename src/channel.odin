@@ -49,7 +49,7 @@ avatar_button :: proc(
 			padding = clay.PaddingAll(spacing(inset)),
 		},
 		backgroundColor = clay.PointerOver(id) ? hover_color : clay.Color{},
-		cornerRadius = clay.CornerRadiusAll(scaled(f32(inset) * 2)),
+		cornerRadius = clay.CornerRadiusAll(button_size / 2),
 	},
 	) {
 		if clay.UI()(
@@ -213,19 +213,49 @@ channel_pointer :: proc(activate: bool) -> bool {
 	return false
 }
 
+@(private = "file")
+channel_option_label_ru :: proc(raw: string) -> string {
+	switch raw {
+	case "Videos":
+		return "Видео"
+	case "Shorts":
+		return "Shorts"
+	case "Live", "Streams":
+		return "Трансляции"
+	case "Playlists":
+		return "Плейлисты"
+	case "Releases":
+		return "Релизы"
+	case "Podcasts":
+		return "Подкасты"
+	case "Posts":
+		return "Записи"
+	case "Latest":
+		return "Новые"
+	case "Popular":
+		return "Популярные"
+	case "Oldest":
+		return "Старые"
+	}
+	return raw
+}
+
 channel_option :: proc(option: model.Channel_Option, index: int) {
 	focused := channel_focus && channel_cursor == index
+	hovered := clay.PointerOver(clay.ID("channel-option", u32(index)))
+	bg := focused ? COLOR_TEXT : hovered ? COLOR_HOVER : option.selected ? COLOR_TRACK : COLOR_SURFACE
+	fg := focused ? COLOR_BACKGROUND : COLOR_TEXT
 	if clay.UI(clay.ID("channel-option", u32(index)))(
 	{
 		layout = {
-			sizing = {height = clay.SizingFixed(scaled(56))},
-			padding = padding(16, 16, 8, 8),
+			sizing = {height = clay.SizingFixed(scaled(52))},
+			padding = padding(20, 20, 8, 8),
 			childAlignment = {x = .Center, y = .Center},
 		},
-		backgroundColor = focused ? COLOR_ACCENT : clay.PointerOver(clay.ID("channel-option", u32(index))) ? COLOR_HOVER : option.selected ? COLOR_TRACK : COLOR_SURFACE,
-		cornerRadius = clay.CornerRadiusAll(scaled(12)),
+		backgroundColor = bg,
+		cornerRadius = clay.CornerRadiusAll(scaled(26)),
 	},
-	) {label(option.label, .Small)}
+	) {label(channel_option_label_ru(option.label), .Small, fg)}
 }
 
 channel_layout :: proc() {

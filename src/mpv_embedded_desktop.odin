@@ -78,7 +78,7 @@ mpv_handle_event :: proc(
 				   target > s.final_ms {
 					sb.mark_skipped(sponsor_segments[:], s.final_ms, target)
 					_ = seek_to(target)
-					show_notice("Skipped sponsor")
+					show_notice("Пропущена реклама")
 					show_player_controls()
 					s.show_osd = true
 					s.osd_dirty = true

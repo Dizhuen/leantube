@@ -147,7 +147,7 @@ main :: proc() {
 			start_default_section(window)
 		}
 	} else {
-		show_notice("Network unavailable")
+		show_notice("Нет подключения к сети")
 	}
 	if !render(renderer) {fmt.eprintln("frame failed:", sdl.GetError()); return}
 	fmt.println("video grid presented")

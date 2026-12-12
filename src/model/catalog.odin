@@ -168,29 +168,73 @@ views_count :: proc(text: string) -> u64 {
 	return u64(value * scale + 0.5)
 }
 
-// Round to the nearest shown unit: 987, 12K, 1.2M, 345M, 1.5B.
+// Round to the nearest shown Russian unit: 987, 12 тыс., 1.2 млн, 1.5 млрд.
 views_label :: proc(views: u64) -> string {
 	if views == 0 {return ""}
-	if views < 1_000 {return fmt.aprintf("%d", views)}
+	if views < 1_000 {return fmt.aprintf("%d просм.", views)}
 	value: f64
-	unit: byte
+	unit: string
 	switch {
 	case views < 1_000_000:
-		value, unit = f64(views) / 1_000, 'K'
+		value, unit = f64(views) / 1_000, "тыс."
 	case views < 1_000_000_000:
-		value, unit = f64(views) / 1_000_000, 'M'
+		value, unit = f64(views) / 1_000_000, "млн"
 	case:
-		value, unit = f64(views) / 1_000_000_000, 'B'
+		value, unit = f64(views) / 1_000_000_000, "млрд"
 	}
-	return fmt.aprintf(value < 9.95 ? "%.1f%c" : "%.0f%c", value, unit)
+	return fmt.aprintf(value < 9.95 ? "%.1f %s просм." : "%.0f %s просм.", value, unit)
 }
 
-// One caption line for a card, for example "1.2M · 2 years ago".
+// Translate English relative date labels from InnerTube into Russian.
+relative_label_ru :: proc(published: string) -> string {
+	trimmed := strings.trim_space(published)
+	if trimmed == "" {return ""}
+	if trimmed == "just now" {return strings.clone("только что")}
+	streamed := false
+	rest := trimmed
+	if strings.has_prefix(rest, "Streamed ") {
+		streamed = true
+		rest = strings.trim_prefix(rest, "Streamed ")
+	}
+	if !strings.has_suffix(rest, " ago") {return strings.clone(trimmed)}
+	body := strings.trim_space(strings.trim_suffix(rest, " ago"))
+	fields := strings.fields(body)
+	defer delete(fields)
+	if len(fields) < 2 {return strings.clone(trimmed)}
+	count := fields[len(fields) - 2]
+	unit_raw := fields[len(fields) - 1]
+	unit: string
+	switch {
+	case strings.has_prefix(unit_raw, "second"):
+		unit = "сек."
+	case strings.has_prefix(unit_raw, "minute"):
+		unit = "мин."
+	case strings.has_prefix(unit_raw, "hour"):
+		unit = "ч."
+	case strings.has_prefix(unit_raw, "day"):
+		unit = "дн."
+	case strings.has_prefix(unit_raw, "week"):
+		unit = "нед."
+	case strings.has_prefix(unit_raw, "month"):
+		unit = "мес."
+	case strings.has_prefix(unit_raw, "year"):
+		unit = "г."
+	case:
+		return strings.clone(trimmed)
+	}
+	if streamed {
+		return fmt.aprintf("Трансляция %s %s назад", count, unit)
+	}
+	return fmt.aprintf("%s %s назад", count, unit)
+}
+
+// One caption line for a card, for example "1.2 млн просм. · 2 г. назад".
 video_meta :: proc(views: u64, published: string) -> string {
 	views_text := views_label(views)
 	defer delete(views_text)
-	relative := strings.trim_space(published)
-	if views_text == "" {return strings.clone(published)}
+	relative := relative_label_ru(published)
+	defer delete(relative)
+	if views_text == "" {return strings.clone(relative)}
 	if relative == "" {return strings.clone(views_text)}
 	return fmt.aprintf("%s · %s", views_text, relative)
 }

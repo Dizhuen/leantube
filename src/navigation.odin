@@ -21,21 +21,23 @@ NAV_ITEMS := [Navigation]struct {
 	label, browse_id: string,
 	key:              string,
 } {
-	.Account       = {.Account, "Account", "", "account"},
-	.Search        = {.Search, "Search", "", "search"},
-	.Subscriptions = {.Subscriptions, "Subscriptions", "FEsubscriptions", "subscriptions"},
-	.Channels      = {.Channels, "Channels", "FEchannels", "channels"},
-	.Watch_Later   = {.Watch_Later, "Watch later", "VLWL", "watch_later"},
-	.History       = {.History, "History", "FEhistory", "history"},
-	.Home          = {.Home, "Home", "FEwhat_to_watch", "home"},
-	.Playlists     = {.Playlists, "Playlists", "FEplaylist_aggregation", "playlists"},
-	.Liked         = {.Liked, "Liked videos", "VLLL", "liked"},
-	.Settings      = {.Settings, "Settings", "", "settings"},
+	.Account       = {.Account, "Аккаунт", "", "account"},
+	.Search        = {.Search, "Поиск", "", "search"},
+	.Subscriptions = {.Subscriptions, "Подписки", "FEsubscriptions", "subscriptions"},
+	.Channels      = {.Channels, "Каналы", "FEchannels", "channels"},
+	.Watch_Later   = {.Watch_Later, "Смотреть позже", "VLWL", "watch_later"},
+	.History       = {.History, "История", "FEhistory", "history"},
+	.Home          = {.Home, "Главная", "FEwhat_to_watch", "home"},
+	.Playlists     = {.Playlists, "Плейлисты", "FEplaylist_aggregation", "playlists"},
+	.Liked         = {.Liked, "Понравившиеся", "VLLL", "liked"},
+	.Settings      = {.Settings, "Настройки", "", "settings"},
 }
 browse_id: string
 rail_focus: bool
 rail_cursor: Navigation = .Search
 rail_active: Navigation = .Search
+nav_icon_muted := COLOR_MUTED
+nav_icon_dark := COLOR_BACKGROUND
 
 section_key :: proc(item: Navigation) -> string {
 	return NAV_ITEMS[item].key
@@ -144,96 +146,199 @@ navigation_key :: proc(code: sdl.Keycode, window: ^sdl.Window) -> bool {
 	return true
 }
 
+@(private = "file")
+rail_account_label :: proc() -> string {
+	if signed_in {
+		if token := current_auth(); token != nil && token.name != "" {
+			return token.name
+		}
+		return "YouTube"
+	}
+	return "Войти"
+}
+
+// Android TV YouTube left navigation rail:
+// - Collapsed: compact 104px dark icon rail with subtle active indicator.
+// - Focused: full-height floating 348px drawer with #F1F1F1 pill highlight
+//   and dark icon/text, matching official YouTube for Android TV.
 navigation_layout :: proc() {
 	buf: [len(Navigation)]Navigation
 	items := config_visible_rail(&buf)
 	count := len(items)
 	pad_y := f32(spacing(32))
-	item_size := scaled(72)
-	gap := scaled(20)
+	item_size := scaled(60)
+	gap := scaled(16)
 	if count > 1 {
 		needed := pad_y * 2 + item_size * f32(count)
 		if needed > view_height {
 			pad_y = f32(spacing(16))
-			min_gap := scaled(6)
+			min_gap := scaled(4)
 			item_size = math.floor(
 				clamp(
 					(view_height - pad_y * 2 - min_gap * f32(count - 1)) / f32(count),
 					scaled(44),
-					scaled(72),
+					scaled(60),
 				),
 			)
 		}
 		gap = clamp(
 			(view_height - pad_y * 2 - item_size * f32(count)) / f32(count - 1),
 			0,
-			scaled(20),
+			scaled(16),
 		)
 	}
-	glyph_size := 32 * (item_size / scaled(72))
-	account_size := 56 * (item_size / scaled(72))
+	glyph_size := 28 * (item_size / scaled(60))
+	account_size := 48 * (item_size / scaled(60))
 	pad_top := u16(math.round(pad_y))
+	expanded := rail_focus && !account_menu && !card_menu && !settings_open
+
+	// Base rail reserves a fixed 104px column so the video grid never shifts.
 	if clay.UI(clay.ID("navigation"))(
 	{
 		layout = {
-			sizing = {width = clay.SizingFixed(scaled(128)), height = clay.SizingGrow({})},
+			sizing = {width = clay.SizingFixed(scaled(104)), height = clay.SizingGrow({})},
 			layoutDirection = .TopToBottom,
-			padding = {spacing(24), spacing(24), pad_top, pad_top},
+			padding = {spacing(16), spacing(16), pad_top, pad_top},
 			childGap = u16(math.floor(gap)),
 			childAlignment = {x = .Center},
 		},
+		backgroundColor = COLOR_BACKGROUND,
 	},
 	) {
-		for item in items {
-			focused := rail_focus && rail_cursor == item
-			active := rail_active == item
-			hover := clay.PointerOver(clay.ID("navigation-item", u32(item)))
-			if clay.UI(clay.ID("navigation-item", u32(item)))(
-			{
-				layout = {
-					sizing = {
-						width = clay.SizingFixed(item_size),
-						height = clay.SizingFixed(item_size),
-					},
-					padding = clay.PaddingAll(spacing(3)),
-					childAlignment = {x = .Center, y = .Center},
-				},
-				backgroundColor = focused ? COLOR_TEXT : clay.Color{},
-				cornerRadius = clay.CornerRadiusAll(item_size / 2),
-			},
-			) {
-				if clay.UI()(
+		if !expanded {
+			for item in items {
+				active := rail_active == item
+				hover := clay.PointerOver(clay.ID("navigation-item", u32(item)))
+				if clay.UI(clay.ID("navigation-item", u32(item)))(
 				{
 					layout = {
-						sizing = {width = clay.SizingGrow({}), height = clay.SizingGrow({})},
+						sizing = {
+							width = clay.SizingFixed(item_size),
+							height = clay.SizingFixed(item_size),
+						},
 						childAlignment = {x = .Center, y = .Center},
 					},
-					backgroundColor = hover || active || focused ? COLOR_SURFACE : COLOR_BACKGROUND,
-					cornerRadius = clay.CornerRadiusAll(max(0, item_size / 2 - scaled(3))),
+					backgroundColor = hover ? COLOR_SURFACE : clay.Color{},
+					cornerRadius = clay.CornerRadiusAll(item_size / 2),
+				},
+				) {
+					if active && item != .Account && item != .Settings {
+						if clay.UI()(
+						{
+							layout = {
+								sizing = {
+									width = clay.SizingFixed(scaled(4)),
+									height = clay.SizingFixed(scaled(26)),
+								},
+							},
+							backgroundColor = COLOR_ACCENT,
+							cornerRadius = clay.CornerRadiusAll(scaled(2)),
+							floating = {
+								attachTo = .Parent,
+								attachment = {element = .LeftCenter, parent = .LeftCenter},
+								offset = {-scaled(16), 0},
+								zIndex = 2,
+								pointerCaptureMode = .Passthrough,
+							},
+						},
+						) {}
+					}
+					if item == .Account {
+						account_button(true, account_size)
+					} else {
+						icon(
+							NAV_ITEMS[item].icon,
+							glyph_size,
+							active || hover ? nil : &nav_icon_muted,
+						)
+					}
+					if hover && !account_menu && !card_menu && !settings_open {
+						if clay.UI(clay.ID("navigation-tooltip", u32(item)))(
+						{
+							layout = {padding = padding(16, 16, 8, 8)},
+							userData = &POPUP_SHADOW,
+							backgroundColor = COLOR_TEXT,
+							cornerRadius = clay.CornerRadiusAll(scaled(8)),
+							floating = {
+								attachTo = .Parent,
+								attachment = {element = .LeftCenter, parent = .RightCenter},
+								offset = {scaled(16), 0},
+								zIndex = 5,
+								pointerCaptureMode = .Passthrough,
+							},
+						},
+						) {
+							label(
+								item == .Account ? rail_account_label() : NAV_ITEMS[item].label,
+								.Small,
+								COLOR_BACKGROUND,
+							)
+						}
+					}
+				}
+			}
+		}
+	}
+
+	// Expanded Android TV sidebar drawer overlaying the left edge when focused.
+	if expanded {
+		drawer_w := min(scaled(348), view_width - scaled(128))
+		if clay.UI(clay.ID("navigation-drawer"))(
+		{
+			layout = {
+				sizing = {width = clay.SizingFixed(drawer_w), height = clay.SizingFixed(view_height)},
+				layoutDirection = .TopToBottom,
+				padding = {spacing(20), spacing(20), pad_top, pad_top},
+				childGap = u16(math.floor(gap)),
+			},
+			userData = &POPUP_SHADOW,
+			backgroundColor = COLOR_RAIL_BG,
+			floating = {
+				attachTo = .Root,
+				attachment = {element = .LeftTop, parent = .LeftTop},
+				zIndex = 6,
+			},
+		},
+		) {
+			for item in items {
+				focused := rail_cursor == item
+				active := rail_active == item
+				hover := clay.PointerOver(clay.ID("navigation-item", u32(item)))
+				pill_bg := focused ? COLOR_TEXT : (hover || active) ? COLOR_SURFACE : clay.Color{}
+				text_color := focused ? COLOR_BACKGROUND : active ? COLOR_TEXT : COLOR_MUTED
+				if clay.UI(clay.ID("navigation-item", u32(item)))(
+				{
+					layout = {
+						sizing = {
+							width = clay.SizingGrow({}),
+							height = clay.SizingFixed(item_size),
+						},
+						padding = padding(18, 18, 0, 0),
+						childGap = spacing(20),
+						childAlignment = {y = .Center},
+					},
+					backgroundColor = pill_bg,
+					cornerRadius = clay.CornerRadiusAll(scaled(10)),
 				},
 				) {
 					if item == .Account {
 						account_button(true, account_size)
 					} else {
-						icon(NAV_ITEMS[item].icon, glyph_size)
+						icon_tint: ^clay.Color = focused ? &nav_icon_dark : active ? nil : &nav_icon_muted
+						icon(NAV_ITEMS[item].icon, glyph_size, icon_tint)
 					}
-				}
-				if (focused || hover) && !account_menu && !card_menu && !settings_open {
-					if clay.UI(clay.ID("navigation-tooltip", u32(item)))(
+					if clay.UI()(
 					{
-						layout = {padding = padding(16, 16, 8, 8)},
-						userData = &POPUP_SHADOW,
-						backgroundColor = COLOR_TEXT,
-						cornerRadius = clay.CornerRadiusAll(scaled(8)),
-						floating = {
-							attachTo = .Parent,
-							attachment = {element = .LeftCenter, parent = .RightCenter},
-							offset = {scaled(16), 0},
-							zIndex = 5,
-							pointerCaptureMode = .Passthrough,
-						},
+						layout = {sizing = {width = clay.SizingGrow({})}},
+						clip = {horizontal = true},
 					},
-					) {label(NAV_ITEMS[item].label, .Small, COLOR_BACKGROUND)}
+					) {
+						label(
+							item == .Account ? rail_account_label() : NAV_ITEMS[item].label,
+							.Small,
+							text_color,
+						)
+					}
 				}
 			}
 		}

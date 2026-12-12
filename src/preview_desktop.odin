@@ -200,7 +200,7 @@ check_layout :: proc(renderer: ^sdl.Renderer, surface: ^sdl.Surface) {
 	check_text_fitting()
 	red, green, blue: u8
 	assert(sdl.ReadSurfacePixel(surface, 0, 0, &red, &green, &blue, nil))
-	assert(red == 0 && green == 0 && blue == 0)
+	assert(red == u8(COLOR_BACKGROUND[0]) && green == u8(COLOR_BACKGROUND[1]) && blue == u8(COLOR_BACKGROUND[2]))
 	rail := clay.GetElementData(clay.ID("navigation")).boundingBox
 	assert(rail.x == 0 && rail.y == 0 && rail.height == view_height)
 	previous_bottom: f32
@@ -213,39 +213,17 @@ check_layout :: proc(renderer: ^sdl.Renderer, surface: ^sdl.Surface) {
 	key(sdl.K_LEFT)
 	assert(rail_focus && selected == 0)
 	snapshot(renderer, surface, "rail-focused")
-	search_tooltip := clay.GetElementData(clay.ID("navigation-tooltip", u32(Navigation.Search)))
-	assert(search_tooltip.found)
-	// The shadow fades outside the popup over the first thumbnail, not its layout box.
-	shadow: [2]u8
-	for distance, i in ([2]f32{3, 9}) {
-		box := search_tooltip.boundingBox
-		assert(
-			sdl.ReadSurfacePixel(
-				surface,
-				i32(box.x + box.width - scaled(8)),
-				i32(box.y + box.height + scaled(distance)),
-				&shadow[i],
-				nil,
-				nil,
-				nil,
-			),
-		)
-	}
-	assert(
-		shadow[0] > 0 && shadow[0] < shadow[1] && shadow[1] < 80,
-		"popup shadow must fade over the thumbnail",
-	)
-	grid_before_tooltip := clay.GetElementData(clay.ID("video", 0)).boundingBox
+	drawer := clay.GetElementData(clay.ID("navigation-drawer"))
+	assert(drawer.found && drawer.boundingBox.width > rail.width)
+	grid_before_drawer := clay.GetElementData(clay.ID("video", 0)).boundingBox
 	rail_cursor = .History
 	snapshot(renderer, surface, "rail-history")
 	history := clay.GetElementData(clay.ID("navigation-item", u32(Navigation.History))).boundingBox
-	tooltip := clay.GetElementData(clay.ID("navigation-tooltip", u32(Navigation.History)))
-	assert(tooltip.found && tooltip.boundingBox.x > history.x + history.width)
-	assert(clay.GetElementData(clay.ID("video", 0)).boundingBox == grid_before_tooltip)
+	assert(clay.GetElementData(clay.ID("video", 0)).boundingBox == grid_before_drawer)
 	assert(
 		sdl.ReadSurfacePixel(
 			surface,
-			i32(tooltip.boundingBox.x + scaled(4)),
+			i32(history.x + scaled(8)),
 			i32(history.y + history.height / 2),
 			&red,
 			nil,
@@ -253,12 +231,13 @@ check_layout :: proc(renderer: ^sdl.Renderer, surface: ^sdl.Surface) {
 			nil,
 		),
 	)
-	assert(red == u8(COLOR_TEXT[0]), "the tooltip must draw above the library")
+	assert(red == u8(COLOR_TEXT[0]), "the focused drawer pill must draw above the library")
 	key(sdl.K_RIGHT)
 	assert(!rail_focus && selected == 0)
 	assert(render(renderer))
-	assert(!clay.GetElementData(clay.ID("navigation-tooltip", u32(Navigation.History))).found)
-	clay.SetPointerState({history.x + history.width / 2, history.y + history.height / 2}, false)
+	assert(!clay.GetElementData(clay.ID("navigation-drawer")).found)
+	collapsed_history := clay.GetElementData(clay.ID("navigation-item", u32(Navigation.History))).boundingBox
+	clay.SetPointerState({collapsed_history.x + collapsed_history.width / 2, collapsed_history.y + collapsed_history.height / 2}, false)
 	snapshot(renderer, surface, "rail-history-hover")
 	assert(clay.GetElementData(clay.ID("navigation-tooltip", u32(Navigation.History))).found)
 	clay.SetPointerState({-1, -1}, false)
@@ -268,12 +247,13 @@ check_layout :: proc(renderer: ^sdl.Renderer, surface: ^sdl.Surface) {
 	assert(render(renderer))
 	first := clay.GetElementData(clay.ID("video", 0)).boundingBox
 	first_cover := clay.GetElementData(clay.ID("cover", 0)).boundingBox
-	// Selection covers the caption area too, without an accent outline.
+	// Android TV selection highlights the 4px white ring around the thumbnail, keeping caption area dark.
+	first_ring := clay.GetElementData(clay.ID("cover-ring", 0)).boundingBox
 	assert(
 		sdl.ReadSurfacePixel(
 			surface,
-			i32(first.x + scaled(24)),
-			i32(first.y + first.height - scaled(6)),
+			i32(first_ring.x + scaled(24)),
+			i32(first_ring.y + scaled(1)),
 			&red,
 			&green,
 			&blue,

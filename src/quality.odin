@@ -143,7 +143,7 @@ quality_menu_layout :: proc() {
 	{
 		layout = {
 			sizing = {
-				width = clay.SizingFixed(scaled(280)),
+				width = clay.SizingFixed(scaled(300)),
 				height = clay.SizingFit({max = view_height - scaled(160)}),
 			},
 			layoutDirection = .TopToBottom,
@@ -156,13 +156,13 @@ quality_menu_layout :: proc() {
 		floating = {
 			attachTo = .Root,
 			attachment = {element = .RightBottom, parent = .RightBottom},
-			offset = {-scaled(48), -scaled(108)},
+			offset = {-scaled(56), -scaled(124)},
 			zIndex = 11,
 		},
 	},
 	) {
 		if clay.UI()({layout = {padding = padding(12, 12, 4, 4)}}) {
-			label("Quality", .Caption, COLOR_MUTED)
+			label("Качество", .Caption, COLOR_MUTED)
 		}
 		if clay.UI(clay.ID("quality-menu-scroll"))(
 		{

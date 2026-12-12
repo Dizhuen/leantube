@@ -44,7 +44,7 @@ labels_build :: proc(metrics: Grid_Metrics) {
 	for video in catalog.videos {
 		if video.cover_index < first_cover {continue}
 		if model.video_is_channel(video) {
-			text_w := max(f32(0), width - scaled(CHANNEL_CARD_AVATAR_SIZE + 16))
+			text_w := max(f32(0), width - scaled(CHANNEL_CARD_AVATAR_SIZE + 24))
 			title, title_owned := fit_text(fonts[.Small], video.title, c.int(text_w))
 			meta, meta_owned := fit_text(fonts[.Caption], video.meta, c.int(text_w))
 			card_labels[video.cover_index] = {
@@ -175,6 +175,56 @@ row_at :: proc(position: f32) -> int {
 	return low
 }
 
+// Top shelf header matching YouTube Android TV: section title on the left,
+// YouTube-style red play badge + LeanTube TV wordmark on the right.
+@(private = "file")
+feed_header_layout :: proc() {
+	if catalog.channel.title != "" {return}
+	heading := NAV_ITEMS[rail_active].label
+	if rail_active == .Search && catalog.query != "" {
+		heading = catalog.query
+	}
+	if clay.UI(clay.ID("feed-header"))(
+	{
+		layout = {
+			sizing = {width = clay.SizingGrow({})},
+			padding = padding(4, 4, 28, 4),
+			childGap = spacing(16),
+			childAlignment = {y = .Center},
+		},
+	},
+	) {
+		if clay.UI()(
+		{layout = {sizing = {width = clay.SizingGrow({})}}, clip = {horizontal = true}},
+		) {
+			label(heading, .Heading, COLOR_TEXT)
+		}
+		if clay.UI(clay.ID("brand-badge"))(
+		{
+			layout = {
+				childGap = spacing(10),
+				childAlignment = {y = .Center},
+			},
+		},
+		) {
+			if clay.UI()(
+			{
+				layout = {
+					sizing = {
+						width = clay.SizingFixed(scaled(40)),
+						height = clay.SizingFixed(scaled(28)),
+					},
+					childAlignment = {x = .Center, y = .Center},
+				},
+				backgroundColor = COLOR_ACCENT,
+				cornerRadius = clay.CornerRadiusAll(scaled(7)),
+			},
+			) {icon(.Play, 16)}
+			label("LeanTube", .Small, COLOR_TEXT)
+		}
+	}
+}
+
 grid_layout :: proc() {
 	metrics := grid_metrics()
 	grid_labels(metrics)
@@ -194,10 +244,11 @@ grid_layout :: proc() {
 				sizing = {width = clay.SizingGrow({}), height = clay.SizingGrow({})},
 				layoutDirection = .TopToBottom,
 				padding = padding(32, 48, 0, 0),
-				childGap = spacing(16),
+				childGap = spacing(12),
 			},
 		},
 		) {
+			feed_header_layout()
 			channel_layout()
 			if search_loading && len(catalog.videos) == 0 {centered_spinner()}
 			if clay.UI(clay.ID("library-scroll"))(
@@ -267,11 +318,15 @@ video_card :: proc(index: int, metrics: Grid_Metrics) {
 		!channel_focus &&
 		!search_editing &&
 		(!touch_mode || card_menu)
-	muted := focused ? COLOR_HOVER : COLOR_MUTED
+	hovered := clay.PointerOver(clay.ID("video", u32(index)))
 	if shape.is_channel {
-		channel_card(index, metrics, title, meta, focused, muted)
+		channel_card(index, metrics, title, meta, focused, hovered)
 		return
 	}
+	title_color := focused ? clay.Color{255, 255, 255, 255} : COLOR_TEXT
+	sub_color := focused ? clay.Color{216, 216, 216, 255} : COLOR_MUTED
+	ring_color := focused ? COLOR_TEXT : hovered ? COLOR_HOVER : clay.Color{}
+
 	if clay.UI(clay.ID("video", u32(index)))(
 	{
 		layout = {
@@ -280,86 +335,98 @@ video_card :: proc(index: int, metrics: Grid_Metrics) {
 				height = clay.SizingFixed(card_height(metrics, shape)),
 			},
 			layoutDirection = .TopToBottom,
-			padding = clay.PaddingAll(u16(metrics.padding)),
+			padding = {0, 0, 0, u16(metrics.padding)},
 			childGap = u16(metrics.card_gap),
 		},
-		backgroundColor = focused ? COLOR_TEXT : clay.PointerOver(clay.ID("video", u32(index))) ? COLOR_SURFACE : clay.Color{},
-		cornerRadius = clay.CornerRadiusAll(scaled(16)),
 	},
 	) {
-		if clay.UI(clay.ID("cover", u32(index)))(
+		// Android TV signature 4px white focus ring around the 16:9 thumbnail only.
+		if clay.UI(clay.ID("cover-ring", u32(index)))(
 		{
-			layout = {sizing = {width = clay.SizingGrow({})}},
-			image = {imageData = rawptr(textures[video.cover_index])},
-			backgroundColor = textures[video.cover_index] == nil ? COLOR_SURFACE : clay.Color{},
-			aspectRatio = {16.0 / 9.0},
-			cornerRadius = corners,
+			layout = {
+				sizing = {width = clay.SizingGrow({})},
+				padding = clay.PaddingAll(u16(metrics.ring)),
+			},
+			backgroundColor = ring_color,
+			cornerRadius = clay.CornerRadiusAll(scaled(16)),
 		},
 		) {
-			if !touch_mode &&
-			   video.id != "" &&
-			   video.browse_id == "" &&
-			   clay.PointerOver(clay.ID("video", u32(index))) {
-				id := clay.ID("watch-later", u32(index))
-				color := clay.PointerOver(id) ? COLOR_HOVER : COLOR_BADGE
-				color[3] = COLOR_BADGE[3]
-				if clay.UI(id)(
-				{
-					layout = {
-						sizing = {
-							width = clay.SizingFixed(scaled(64)),
-							height = clay.SizingFixed(scaled(64)),
-						},
-						childAlignment = {x = .Center, y = .Center},
-					},
-					backgroundColor = color,
-					cornerRadius = clay.CornerRadiusAll(scaled(8)),
-					floating = {
-						attachTo = .Parent,
-						attachment = {element = .RightTop, parent = .RightTop},
-						offset = {-scaled(8), scaled(8)},
-						clipTo = .AttachedParent,
-						zIndex = 1,
-						pointerCaptureMode = .Passthrough,
-					},
-				},
-				) {
-					glyph: Icon = video.watch_later == .Present ? .Watch_Later_Saved : .Watch_Later
-					if video.cover_index == card_action_cover {
-						if card_menu_waiting {glyph = .Spinner} else if card_action_done_until > sdl.GetTicks() {glyph = .Check}
-					}
-					icon(glyph, 40)
-				}
-			}
-			if clay.UI(clay.ID("duration", u32(index)))(
+			if clay.UI(clay.ID("cover", u32(index)))(
 			{
-				floating = {
-					attachTo = .Parent,
-					attachment = {element = .RightBottom, parent = .RightBottom},
-					offset = {-scaled(8), -scaled(8)},
-					clipTo = .AttachedParent,
-					pointerCaptureMode = .Passthrough,
-				},
-				layout = {padding = {spacing(8), spacing(8), chip_top, chip_bottom}},
-				backgroundColor = COLOR_BADGE,
-				cornerRadius = clay.CornerRadiusAll(scaled(4)),
+				layout = {sizing = {width = clay.SizingGrow({})}},
+				image = {imageData = rawptr(textures[video.cover_index])},
+				backgroundColor = textures[video.cover_index] == nil ? COLOR_SURFACE : clay.Color{},
+				aspectRatio = {16.0 / 9.0},
+				cornerRadius = corners,
 			},
-			) {label(video.duration_label, .Caption)}
-			if video.watched_percent > 0 {
-				if clay.UI(clay.ID("watched-progress", u32(index)))(
-				{
-					floating = {
-						attachTo = .Parent,
-						clipTo = .AttachedParent,
-						pointerCaptureMode = .Passthrough,
+			) {
+				if !touch_mode &&
+				   video.id != "" &&
+				   video.browse_id == "" &&
+				   hovered {
+					id := clay.ID("watch-later", u32(index))
+					color := clay.PointerOver(id) ? COLOR_HOVER : COLOR_BADGE
+					color[3] = COLOR_BADGE[3]
+					if clay.UI(id)(
+					{
+						layout = {
+							sizing = {
+								width = clay.SizingFixed(scaled(56)),
+								height = clay.SizingFixed(scaled(56)),
+							},
+							childAlignment = {x = .Center, y = .Center},
+						},
+						backgroundColor = color,
+						cornerRadius = clay.CornerRadiusAll(scaled(8)),
+						floating = {
+							attachTo = .Parent,
+							attachment = {element = .RightTop, parent = .RightTop},
+							offset = {-scaled(8), scaled(8)},
+							clipTo = .AttachedParent,
+							zIndex = 1,
+							pointerCaptureMode = .Passthrough,
+						},
 					},
-					layout = {
-						sizing = {width = clay.SizingPercent(1), height = clay.SizingPercent(1)},
+					) {
+						glyph: Icon = video.watch_later == .Present ? .Watch_Later_Saved : .Watch_Later
+						if video.cover_index == card_action_cover {
+							if card_menu_waiting {glyph = .Spinner} else if card_action_done_until > sdl.GetTicks() {glyph = .Check}
+						}
+						icon(glyph, 34)
+					}
+				}
+				if video.duration_label != "" {
+					if clay.UI(clay.ID("duration", u32(index)))(
+					{
+						floating = {
+							attachTo = .Parent,
+							attachment = {element = .RightBottom, parent = .RightBottom},
+							offset = {-scaled(8), -scaled(8)},
+							clipTo = .AttachedParent,
+							pointerCaptureMode = .Passthrough,
+						},
+						layout = {padding = {spacing(8), spacing(8), chip_top, chip_bottom}},
+						backgroundColor = COLOR_BADGE,
+						cornerRadius = clay.CornerRadiusAll(scaled(6)),
 					},
-					cornerRadius = corners,
-					custom = {customData = &catalog.videos[index].watched_percent},
-				},
-				) {}
+					) {label(video.duration_label, .Caption)}
+				}
+				if video.watched_percent > 0 {
+					if clay.UI(clay.ID("watched-progress", u32(index)))(
+					{
+						floating = {
+							attachTo = .Parent,
+							clipTo = .AttachedParent,
+							pointerCaptureMode = .Passthrough,
+						},
+						layout = {
+							sizing = {width = clay.SizingPercent(1), height = clay.SizingPercent(1)},
+						},
+						cornerRadius = corners,
+						custom = {customData = &catalog.videos[index].watched_percent},
+					},
+					) {}
+				}
 			}
 		}
 		if clay.UI()(
@@ -367,6 +434,7 @@ video_card :: proc(index: int, metrics: Grid_Metrics) {
 			layout = {
 				sizing = {width = clay.SizingGrow({})},
 				layoutDirection = .TopToBottom,
+				padding = {u16(metrics.ring), u16(metrics.ring), 0, 0},
 				childGap = u16(metrics.text_gap),
 			},
 		},
@@ -380,7 +448,7 @@ video_card :: proc(index: int, metrics: Grid_Metrics) {
 					},
 				},
 			},
-			) {label(title, .Small, focused ? COLOR_BACKGROUND : COLOR_TEXT, wrap = .Words)}
+			) {label(title, .Small, title_color, wrap = .Words)}
 			if clay.UI(clay.ID("card-channel", u32(index)))(
 			{
 				layout = {
@@ -401,7 +469,7 @@ video_card :: proc(index: int, metrics: Grid_Metrics) {
 						4,
 					)
 				}
-				label(channel, .Caption, muted)
+				label(channel, .Caption, sub_color)
 			}
 			if shape.meta {
 				if clay.UI(clay.ID("card-meta", u32(index)))(
@@ -413,7 +481,7 @@ video_card :: proc(index: int, metrics: Grid_Metrics) {
 						},
 					},
 				},
-				) {label(meta, .Caption, muted)}
+				) {label(meta, .Caption, sub_color)}
 			}
 		}
 	}
@@ -424,11 +492,13 @@ channel_card :: proc(
 	metrics: Grid_Metrics,
 	title, meta: string,
 	focused: bool,
-	muted: clay.Color,
+	hovered: bool,
 ) {
 	video := catalog.videos[index]
 	avatar := video.cover_index < len(card_avatars) ? card_avatars[video.cover_index] : nil
 	avatar_size := scaled(CHANNEL_CARD_AVATAR_SIZE)
+	title_color := focused ? COLOR_BACKGROUND : COLOR_TEXT
+	sub_color := focused ? COLOR_HOVER : COLOR_MUTED
 	if clay.UI(clay.ID("video", u32(index)))(
 	{
 		layout = {
@@ -441,8 +511,8 @@ channel_card :: proc(
 			childGap = spacing(16),
 			childAlignment = {y = .Center},
 		},
-		backgroundColor = focused ? COLOR_TEXT : clay.PointerOver(clay.ID("video", u32(index))) ? COLOR_SURFACE : clay.Color{},
-		cornerRadius = clay.CornerRadiusAll(scaled(16)),
+		backgroundColor = focused ? COLOR_TEXT : hovered ? COLOR_HOVER : COLOR_SURFACE,
+		cornerRadius = clay.CornerRadiusAll(scaled(14)),
 	},
 	) {
 		if clay.UI(clay.ID("channel-card-avatar", u32(index)))(
@@ -454,7 +524,7 @@ channel_card :: proc(
 				},
 			},
 			image = {imageData = rawptr(avatar)},
-			backgroundColor = avatar == nil ? COLOR_SURFACE : clay.Color{},
+			backgroundColor = avatar == nil ? COLOR_HOVER : clay.Color{},
 			cornerRadius = clay.CornerRadiusAll(avatar_size / 2),
 		},
 		) {}
@@ -476,7 +546,7 @@ channel_card :: proc(
 					},
 				},
 			},
-			) {label(title, .Small, focused ? COLOR_BACKGROUND : COLOR_TEXT)}
+			) {label(title, .Small, title_color)}
 			if meta != "" {
 				if clay.UI(clay.ID("card-meta", u32(index)))(
 				{
@@ -487,7 +557,7 @@ channel_card :: proc(
 						},
 					},
 				},
-				) {label(meta, .Caption, muted)}
+				) {label(meta, .Caption, sub_color)}
 			}
 		}
 	}

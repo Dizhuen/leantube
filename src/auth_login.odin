@@ -68,7 +68,7 @@ poll_login :: proc(client: ^http.Client, device: Device_Auth) -> (Auth_Token, Au
 		[]string{"Content-Type: application/x-www-form-urlencoded"},
 		timeout_ms = 3000,
 	)
-	if request_error != nil {return {}, .Failed, strings.clone("network")}
+	if request_error != nil {return {}, .Failed, strings.clone("Ошибка сети")}
 	defer delete(response.body)
 	token: Auth_Token
 	authorized := unmarshal_json(response.body[:], &token) && token.access_token != ""
@@ -89,17 +89,17 @@ poll_login :: proc(client: ^http.Client, device: Device_Auth) -> (Auth_Token, Au
 	case "slow_down":
 		return {}, .Slow_Down, ""
 	case "expired_token":
-		return {}, .Expired, strings.clone("code expired")
+		return {}, .Expired, strings.clone("Срок действия кода истёк")
 	case "access_denied":
-		return {}, .Failed, strings.clone("access denied")
+		return {}, .Failed, strings.clone("Доступ запрещён")
 	}
 	if error.error_description != "" {
 		return {}, .Failed, strings.clone(error.error_description)
 	}
 	if response.status != 200 {
-		return {}, .Failed, strings.clone("login rejected")
+		return {}, .Failed, strings.clone("Вход отклонён")
 	}
-	return {}, .Failed, strings.clone("login failed")
+	return {}, .Failed, strings.clone("Ошибка входа")
 }
 
 refresh_auth :: proc(client: ^http.Client, token: ^Auth_Token) -> bool {

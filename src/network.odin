@@ -186,7 +186,7 @@ resolve_selected :: proc(position_ms: f64 = 0, start_paused: bool = false) {
 			text = strings.clone(catalog.videos[selected].id),
 		},
 	) {
-		resolving = false; browsing = true; show_notice("Network unavailable")
+		resolving = false; browsing = true; show_notice("Нет подключения к сети")
 	}
 }
 
@@ -196,7 +196,7 @@ apply_stream :: proc(renderer: ^sdl.Renderer, result: ^Network_Result) {
 	if result.error != .None {
 		browsing = true
 		show_notice(
-			result.error == .No_Direct_Stream ? "YouTube did not provide a supported direct stream" : "Could not load video",
+			result.error == .No_Direct_Stream ? "YouTube не предоставил поддерживаемый прямой поток" : "Не удалось загрузить видео",
 		)
 	} else {
 		stream_width, stream_height = result.stream.width, result.stream.height

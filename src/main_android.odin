@@ -152,7 +152,7 @@ run_android :: proc() {
 	if start_network() {
 		start_default_section(window)
 	} else {
-		show_notice("Network unavailable")
+		show_notice("Нет подключения к сети")
 	}
 
 	if !render(renderer) {

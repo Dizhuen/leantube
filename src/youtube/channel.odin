@@ -15,7 +15,7 @@ add_channel_action :: proc(card: ^model.Video, byline: json.Value) {
 		&card.actions,
 		model.Card_Action {
 			kind = .Browse,
-			label = strings.clone("Go to channel"),
+			label = strings.clone("Перейти на канал"),
 			target = strings.clone(string(id)),
 		},
 	)

@@ -13,7 +13,7 @@ search_editing: bool
 search_text: strings.Builder
 search_editor: edit.State
 search_scroll: f32
-SEARCH_CARET_WIDTH :: f32(1)
+SEARCH_CARET_WIDTH :: f32(2)
 search_icon_tint := COLOR_MUTED
 
 close_search :: proc() {
@@ -34,7 +34,7 @@ edit_search :: proc(window: ^sdl.Window) {
 	search_editing = true
 	if !start_text_input(window) {
 		close_search()
-		show_notice("Text input unavailable")
+		show_notice("Ввод текста недоступен")
 	}
 	dirty = true
 }
@@ -184,7 +184,7 @@ search_pointer :: proc(x: f32, extend: bool = false) {
 
 render_search_text :: proc(renderer: ^sdl.Renderer, rect: sdl.FRect, clip: sdl.Rect) -> bool {
 	value := strings.to_string(search_text)
-	text := frame_text(fonts[.Heading], value == "" ? "Search YouTube" : value)
+	text := frame_text(fonts[.Heading], value == "" ? "Поиск на YouTube" : value)
 	if text == nil {return false}
 	caret, caret_ok := search_text_x(text, search_editor.selection[0])
 	anchor, anchor_ok := search_text_x(text, search_editor.selection[1])
@@ -224,11 +224,11 @@ search_layout :: proc() {
 	{
 		layout = {
 			sizing = {width = clay.SizingFixed(min(scaled(960), view_width - scaled(64)))},
-			padding = clay.PaddingAll(spacing(4)),
+			padding = clay.PaddingAll(spacing(3)),
 		},
 		userData = &POPUP_SHADOW,
 		backgroundColor = COLOR_TEXT,
-		cornerRadius = clay.CornerRadiusAll(scaled(8)),
+		cornerRadius = clay.CornerRadiusAll(scaled(32)),
 		floating = {
 			attachTo = .Root,
 			attachment = {element = .CenterCenter, parent = .CenterCenter},
@@ -240,15 +240,15 @@ search_layout :: proc() {
 		{
 			layout = {
 				sizing = {width = clay.SizingGrow({})},
-				padding = padding(8, 8, 4, 4),
-				childGap = spacing(12),
+				padding = padding(20, 20, 10, 10),
+				childGap = spacing(16),
 				childAlignment = {y = .Center},
 			},
 			backgroundColor = COLOR_SURFACE,
-			cornerRadius = clay.CornerRadiusAll(scaled(4)),
+			cornerRadius = clay.CornerRadiusAll(scaled(29)),
 		},
 		) {
-			icon(.Search, 32, &search_icon_tint)
+			icon(.Search, 30, &search_icon_tint)
 			if clay.UI(clay.ID("search-text"))(
 			{
 				layout = {

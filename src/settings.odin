@@ -8,6 +8,7 @@ settings_selected: int
 settings_focus_pending: bool
 settings_muted := COLOR_MUTED
 settings_disabled := COLOR_TRACK
+settings_dark := COLOR_BACKGROUND
 
 SETTINGS_FIXED_ROWS :: 2
 
@@ -78,7 +79,7 @@ settings_key :: proc(code: sdl.Keycode) {
 			if config_toggle_section(settings_selected - SETTINGS_FIXED_ROWS) {
 				_ = save_config()
 			} else {
-				show_notice("At least one section must stay visible")
+				show_notice("Хотя бы один раздел должен оставаться видимым")
 			}
 		}
 	}
@@ -131,7 +132,7 @@ settings_pointer :: proc(activate: bool) {
 				if config_toggle_section(i) {
 					_ = save_config()
 				} else {
-					show_notice("At least one section must stay visible")
+					show_notice("Хотя бы один раздел должен оставаться видимым")
 				}
 			}
 			return
@@ -146,24 +147,24 @@ settings_option_row :: proc(row_index: u32, title, value, value_id: string) {
 	{
 		layout = {
 			sizing = {width = clay.SizingGrow({}), height = clay.SizingFixed(scaled(64))},
-			padding = padding(16, 16, 8, 8),
+			padding = padding(18, 18, 8, 8),
 			childGap = spacing(16),
 			childAlignment = {y = .Center},
 		},
-		backgroundColor = focused ? COLOR_HOVER : COLOR_SURFACE,
+		backgroundColor = focused ? COLOR_TEXT : COLOR_SURFACE,
 		cornerRadius = clay.CornerRadiusAll(scaled(12)),
 	},
 	) {
-		label(title, .Small)
+		label(title, .Small, focused ? COLOR_BACKGROUND : COLOR_TEXT)
 		if clay.UI()({layout = {sizing = {width = clay.SizingGrow({})}}}) {}
 		if clay.UI(clay.ID(value_id))(
 		{
 			layout = {padding = padding(14, 14, 6, 6)},
-			backgroundColor = focused ? COLOR_TEXT : COLOR_BACKGROUND,
+			backgroundColor = focused ? COLOR_SURFACE : COLOR_BACKGROUND,
 			cornerRadius = clay.CornerRadiusAll(scaled(8)),
 		},
 		) {
-			label(value, .Small, focused ? COLOR_BACKGROUND : COLOR_TEXT)
+			label(value, .Small, COLOR_TEXT)
 		}
 	}
 }
@@ -187,7 +188,7 @@ settings_action_button :: proc(id: clay.ElementId, glyph: Icon, enabled: bool) {
 
 settings_layout :: proc() {
 	modal_scrim()
-	width := min(scaled(760), view_width - scaled(64))
+	width := min(scaled(820), view_width - scaled(64))
 	max_height := view_height - scaled(64)
 	if clay.UI(clay.ID("settings-menu"))(
 	{
@@ -202,7 +203,7 @@ settings_layout :: proc() {
 		},
 		userData = &POPUP_SHADOW,
 		backgroundColor = COLOR_SURFACE,
-		cornerRadius = clay.CornerRadiusAll(scaled(24)),
+		cornerRadius = clay.CornerRadiusAll(scaled(20)),
 		floating = {
 			attachTo = .Root,
 			attachment = {element = .CenterCenter, parent = .CenterCenter},
@@ -219,8 +220,8 @@ settings_layout :: proc() {
 			},
 		},
 		) {
-			label("Settings", .Heading)
-			label("Left and right change or reorder, Enter toggles", .Caption, COLOR_MUTED)
+			label("Настройки", .Heading)
+			label("Влево и вправо меняют значение или порядок, OK переключает", .Caption, COLOR_MUTED)
 		}
 		if clay.UI(clay.ID("settings-scroll"))(
 		{
@@ -237,13 +238,13 @@ settings_layout :: proc() {
 		) {
 			settings_option_row(
 				0,
-				"Default section",
+				"Раздел по умолчанию",
 				NAV_ITEMS[config_effective_default_section()].label,
 				"settings-default-section-value",
 			)
 			settings_option_row(
 				1,
-				"Default quality",
+				"Качество по умолчанию",
 				QUALITY_PREFS[app_config.default_quality].label,
 				"settings-default-quality-value",
 			)
@@ -256,7 +257,7 @@ settings_layout :: proc() {
 			},
 			) {}
 			if clay.UI()({layout = {padding = padding(12, 12, 8, 4)}}) {
-				label("Sections", .Caption, COLOR_MUTED)
+				label("Разделы меню", .Caption, COLOR_MUTED)
 			}
 			for section, i in app_config.sections {
 				row_index := SETTINGS_FIXED_ROWS + i
@@ -273,13 +274,18 @@ settings_layout :: proc() {
 						childGap = spacing(12),
 						childAlignment = {y = .Center},
 					},
-					backgroundColor = focused ? COLOR_HOVER : COLOR_SURFACE,
+					backgroundColor = focused ? COLOR_TEXT : COLOR_SURFACE,
 					cornerRadius = clay.CornerRadiusAll(scaled(12)),
 				},
 				) {
-					icon(item.icon, 26, section.visible ? nil : &settings_muted)
+					icon_tint: ^clay.Color = focused ? &settings_dark : (section.visible ? nil : &settings_muted)
+					icon(item.icon, 26, icon_tint)
 					if clay.UI()({layout = {sizing = {width = clay.SizingGrow({})}}}) {
-						label(item.label, .Small, section.visible ? COLOR_TEXT : COLOR_MUTED)
+						label(
+							item.label,
+							.Small,
+							focused ? COLOR_BACKGROUND : (section.visible ? COLOR_TEXT : COLOR_MUTED),
+						)
 					}
 					settings_action_button(clay.ID("settings-up", u32(i)), .Chevron_Up, i > 0)
 					settings_action_button(
@@ -293,7 +299,7 @@ settings_layout :: proc() {
 					{
 						layout = {
 							sizing = {
-								width = clay.SizingFixed(scaled(116)),
+								width = clay.SizingFixed(scaled(126)),
 								height = clay.SizingFixed(scaled(44)),
 							},
 							padding = padding(12, 12, 0, 0),
@@ -310,7 +316,7 @@ settings_layout :: proc() {
 							section.visible ? nil : &settings_muted,
 						)
 						label(
-							section.visible ? "Shown" : "Hidden",
+							section.visible ? "Показан" : "Скрыт",
 							.Caption,
 							section.visible ? COLOR_TEXT : COLOR_MUTED,
 						)
